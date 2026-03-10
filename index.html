@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Year 5 Adjectives Fun Challenge! ↔️</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+    
+    <style>
+        :root {
+            --primary-color: #ff6f61; /* Coral */
+            --secondary-color: #6c5ce7; /* Purple */
+            --success-color: #00b894; /* Green */
+            --background-start: #ffecd2; /* Light Peach */
+            --background-end: #fcb69f; /* Dark Peach */
+        }
+
+        /* 1. BACKGROUND & FONT */
+        body { 
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'cursive'; 
+            text-align: center; 
+            background: linear-gradient(135deg, var(--background-start) 0%, var(--background-end) 100%);
+            margin: 0; 
+            padding: 20px; 
+            overflow: hidden; 
+            height: 100vh;
+            color: #2d3436;
+        }
+
+        /* 2. EMOJI STICKERS BACKGROUND (Terapung) */
+        .stickers { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.4; font-size: 50px; }
+        .sticker { position: absolute; animation: float 10s infinite ease-in-out; }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(10deg); }
+        }
+
+        /* 3. HEADER & STATS */
+        .header { display: flex; justify-content: space-around; align-items: center; margin-bottom: 10px; z-index: 10; position: relative;}
+        h1 { color: var(--secondary-color); text-shadow: 2px 2px 0px #fff; font-size: 32px; margin: 0; }
+        .stat-box { background: white; padding: 10px 20px; border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); font-size: 18px; font-weight: bold;}
+        .score { color: var(--success-color); }
+        .q-count { color: var(--primary-color); }
+
+        /* 4. PROGRESS BAR */
+        #progress-container { width: 80%; height: 15px; background: rgba(255,255,255,0.5); border-radius: 10px; margin: 10px auto; overflow: hidden; box-shadow: inset 0 2px 5px rgba(0,0,0,0.1); z-index: 10; position: relative;}
+        #progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%); transition: width 0.3s ease; border-radius: 10px; }
+
+        /* 5. GAME UI CONTAINER */
+        #game-ui { position: relative; width: 800px; height: 500px; margin: 20px auto; z-index: 5; }
+
+        /* VIDEO CONTAINER (HD & CLEAR) */
+        #video-container { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 1; 
+            border-radius: 30px; 
+            overflow: hidden; 
+            border: 10px solid white; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            background: #000;
+        }
+
+        /* WEBCAM VIDEO (Kini 100% Clear) */
+        video { 
+            transform: scaleX(-1); 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover; 
+            opacity: 1.0; /* Muka jadi jelas semula */
+            filter: brightness(1.05) contrast(1.05); /* Tambah sikit seri pada muka */
+        }
+
+        /* 6. OPTIONS (Bulatan Pilihan) */
+        .options-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; display: flex; justify-content: center; align-items: center; pointer-events: none; }
+        .option-node { 
+            width: 200px; height: 200px; border-radius: 50%; border: 10px solid white; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 28px; font-weight: bold; color: white; text-transform: uppercase;
+            transition: 0.3s ease; box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            backdrop-filter: blur(2px);
+            position: absolute;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        #left-node { left: 20px; background: rgba(255, 111, 97, 0.85); }
+        #right-node { right: 20px; background: rgba(108, 92, 231, 0.85); }
+        
+        .active { transform: scale(1.15); box-shadow: 0 0 50px #fff; border-color: #fff; }
+        .correct { background: var(--success-color) !important; animation: pop 0.5s; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        /* 7. QUESTION CARD */
+        .question-card { 
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); 
+            background: rgba(255,255,255,0.95); padding: 15px 40px; border-radius: 20px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 15;
+            border: 4px solid var(--secondary-color);
+        }
+        .q-label { font-size: 14px; text-transform: uppercase; color: #888; margin: 0; }
+        #current-q { font-size: 42px; color: var(--primary-color); margin: 5px 0 0 0; font-weight: bold;}
+    </style>
+</head>
+<body>
+
+    <div class="stickers">
+        <div class="sticker" style="top: 10%; left: 5%; animation-delay: 0s;">🌸</div>
+        <div class="sticker" style="top: 15%; left: 90%; animation-delay: 1s;">⭐️</div>
+        <div class="sticker" style="top: 70%; left: 10%; animation-delay: 2s;">🌈</div>
+        <div class="sticker" style="top: 80%; left: 85%; animation-delay: 3s;">🍭</div>
+        <div class="sticker" style="top: 40%; left: 50%; animation-delay: 4s; font-size: 70px;">✨</div>
+    </div>
+
+    <div class="header">
+        <div class="stat-box">Score: <span id="score" class="score">0</span></div>
+        <h1>Fun Adjectives Challenge! ↔️</h1>
+        <div class="stat-box">Question: <span id="q-count" class="q-count">1</span>/20</div>
+    </div>
+
+    <div id="progress-container"><div id="progress-bar"></div></div>
+
+    <div id="game-ui">
+        <div id="video-container"><video id="input_video"></video></div>
+        
+        <div class="options-container">
+            <div id="left-node" class="option-node">LEFT</div>
+            <div id="right-node" class="option-node">RIGHT</div>
+        </div>
+
+        <div class="question-card">
+            <p class="q-label">What is the OPPOSITE of:</p>
+            <h1 id="current-q">DIRTY</h1>
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const leftNode = document.getElementById('left-node');
+        const rightNode = document.getElementById('right-node');
+        const qText = document.getElementById('current-q');
+        const progressBar = document.getElementById('progress-bar');
+        const scoreEl = document.getElementById('score');
+        const qCountEl = document.getElementById('q-count');
+        
+        let score = 0;
+        let qIndex = 0;
+        let canAnswer = true;
+
+        const quiz = [
+            {q: "DIRTY", a: "CLEAN 🧼", b: "MESSY 🧸", correct: "left"},
+            {q: "OLD", a: "ANCIENT 🏛️", b: "MODERN 🏙️", correct: "right"},
+            {q: "SAFE", a: "DANGEROUS ⚠️", b: "SECURE 🔒", correct: "left"},
+            {q: "NOISY", a: "LOUD 📢", b: "QUIET 🤫", correct: "right"},
+            {q: "UGLY", a: "BEAUTIFUL 🌸", b: "HORRIBLE 🤮", correct: "left"},
+            {q: "CHEAP", a: "EXPENSIVE 💎", b: "LOW-COST 🏷️", correct: "left"},
+            {q: "HARD", a: "SOFT 🧸", b: "STRONG 💪", correct: "left"},
+            {q: "LARGE", a: "HUGE 🐘", b: "SMALL 🐭", correct: "right"},
+            {q: "FAST", a: "SLOW 🐢", b: "QUICK ⚡️", correct: "left"},
+            {q: "HAPPY", a: "SAD 😢", b: "JOYFUL 😄", correct: "left"},
+            {q: "TALL", a: "SHORT 🧍", b: "HIGH ⛰️", correct: "right"},
+            {q: "BRIGHT", a: "DARK 🌑", b: "LIGHT 💡", correct: "left"},
+            {q: "HEAVY", a: "LIGHT ☁️", b: "WEIGHTY 🏋️", correct: "left"},
+            {q: "STRONG", a: "WEAK 🍃", b: "TOUGH 🦁", correct: "left"},
+            {q: "EMPTY", a: "FULL 🥛", b: "VACANT 🪑", correct: "left"},
+            {q: "RICH", a: "WEALTHY 💰", b: "POOR 🥺", correct: "right"},
+            {q: "SMOOTH", a: "ROUGH 🧱", b: "FLAT 📏", correct: "left"},
+            {q: "BRAVE", a: "COWARDLY 😨", b: "FEARLESS 🗡️", correct: "left"},
+            {q: "WIDE", a: "BROAD 🗺️", b: "NARROW 🛣️", correct: "right"},
+            {q: "BORING", a: "DULL 😴", b: "EXCITING 🎉", correct: "right"}
+        ];
+
+        function nextQuestion() {
+            leftNode.classList.remove('correct', 'active');
+            rightNode.classList.remove('correct', 'active');
+
+            if(qIndex < quiz.length) {
+                const data = quiz[qIndex];
+                qText.innerText = data.q;
+                leftNode.innerText = data.a;
+                rightNode.innerText = data.b;
+                qCountEl.innerText = qIndex + 1;
+                progressBar.style.width = ((qIndex+1)/20 * 100) + "%";
+                canAnswer = true;
+            } else {
+                qText.innerText = "YOU ARE A SUPERSTAR! ⭐️🎉";
+                leftNode.style.display = 'none';
+                rightNode.style.display = 'none';
+                progressBar.style.width = "100%";
+            }
+        }
+
+        function onResults(results) {
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const nose = results.multiFaceLandmarks[0][1];
+                
+                leftNode.classList.remove('active');
+                rightNode.classList.remove('active');
+
+                if (nose.x > 0.65 && canAnswer) {
+                    leftNode.classList.add('active');
+                    if(quiz[qIndex].correct === 'left') handleCorrect('left');
+                } else if (nose.x < 0.35 && canAnswer) {
+                    rightNode.classList.add('active');
+                    if(quiz[qIndex].correct === 'right') handleCorrect('right');
+                }
+            }
+        }
+
+        function handleCorrect(side) {
+            score += 10;
+            scoreEl.innerText = score;
+            canAnswer = false;
+            const node = (side === 'left') ? leftNode : rightNode;
+            node.classList.add('correct');
+            setTimeout(() => { qIndex++; nextQuestion(); }, 1000);
+        }
+
+        const faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+        faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5 });
+        faceMesh.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => { await faceMesh.send({image: videoElement}); },
+            width: 1280, height: 720
+        });
+        camera.start();
+        nextQuestion();
+    </script>
+</body>
+</html>
